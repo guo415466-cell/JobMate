@@ -1,0 +1,140 @@
+[
+  {
+    "id": "job_001",
+    "title": "Flutter 开发工程师",
+    "title_as_shown": "Flutter开发工程师",
+    "company": {
+      "name_as_shown": "自动心",
+      "funding_stage": "未融资",
+      "employee_range": "20-99人",
+      "industry": "智能硬件/消费电子"
+    },
+    "location": "深圳",
+    "experience_range_years": [1, 3],
+    "education_requirement": "本科",
+    "salary": {
+      "text_as_shown": "18-25K",
+      "monthly_range_k": [18, 25],
+      "pay_periods_per_year": null
+    },
+    "summary": null,
+    "responsibilities": [
+      "负责公司跨端 App（基于 Flutter）的功能开发、迭代优化与性能调优，确保应用在 iOS 和 Android 双端的高性能与稳定性。",
+      "主导 Flutter 与原生平台的交互设计，编写和维护 iOS/Android 原生插件，解决跨端疑难问题并提升多端复用率。",
+      "与嵌入式及大模型团队紧密协作，共同制定 Native 与 Web 的交互协议、组件规范，提升开发效率与用户体验的一致性。",
+      "编写高质量代码，进行单元测试和自动化构建，维护和优化现有代码库。"
+    ],
+    "requirements": [
+      "具备扎实的 Flutter 与跨端能力：2 年以上移动端开发经验，其中至少 1 年 Flutter 实际线上项目开发经验；熟悉 Flutter 渲染原理、生命周期、状态管理（如 Provider、Riverpod、BLoC）及常见性能优化手段。",
+      "具备良好的原生基础：熟悉 iOS（Swift/Objective-C）或 Android（Kotlin/Java）之一；能够独立开发 Flutter 插件并调用原生硬件能力（如摄像头、音频、蓝牙）。",
+      "具备良好的技术素养：理解软件设计原则，有良好的代码风格和文档习惯，能独立完成复杂模块的设计与开发。",
+      "具备强烈的责任心与团队精神，拥有问题分析和解决能力及良好的沟通协作能力。"
+    ],
+    "preferred_qualifications": [
+      "有 Flutter 性能优化（如减少卡顿、包体积控制、启动速度、内存占用）的系统性经验和成功案例。",
+      "有大型 To C 跨端产品开发经验，或参与过复杂 Flutter 混合栈（Hybrid）架构设计（如 Flutter + H5 + 原生混合）。",
+      "熟悉 iOS 和 Android 双端发布流程（App Store/各大安卓市场），有处理多渠道打包、兼容性问题的经验。",
+      "在 GitHub 上有相关开源项目或技术博客。",
+      "较深入地理解和使用各类 AI 大模型。"
+    ],
+    "benefits": ["生日福利", "节日福利", "团建聚餐", "零食下午茶", "带薪年假"],
+    "tags": ["Flutter", "跨端开发", "Android", "iOS", "原生插件", "性能优化", "AI 大模型"],
+    "source": {
+      "type": "screenshot",
+      "file": "codex-clipboard-10c22987-6519-450a-a399-c5e0b1ac80ae.png",
+      "notes": ["岗位描述及任职要求按截图文字整理。", "公司名称按截图右侧展示文本记录；建议后续人工确认。", "薪资截图未显示薪资发放月数。"]
+    }
+  },
+  {
+    "id": "job_002",
+    "title": "安卓 Flutter 工程师",
+    "title_as_shown": "安卓Flutter工程师",
+    "company": {
+      "name_as_shown": null,
+      "funding_stage": null,
+      "employee_range": null,
+      "industry": null
+    },
+    "location": "武汉",
+    "experience_range_years": null,
+    "experience_requirement_as_shown": "经验不限",
+    "education_requirement": "本科",
+    "salary": {
+      "text_as_shown": "15-25K·15薪",
+      "monthly_range_k": [15, 25],
+      "pay_periods_per_year": 15
+    },
+    "summary": null,
+    "responsibilities": [
+      "负责 Android 应用的架构设计、开发与维护，使用 Flutter 进行跨平台功能模块的开发。",
+      "优化客户端性能，解决内存泄漏、卡顿、启动速度等技术问题。",
+      "负责 Flutter 与原生的混合开发方案落地，包括自定义 Plugin 与 Channel 通信。",
+      "与产品、设计、后端团队协作，参与需求评审与技术方案设计。",
+      "参与代码 Review 与技术分享，跟踪移动端前沿技术趋势。"
+    ],
+    "requirements": [
+      "本科及以上学历，计算机/软件工程相关专业。",
+      "至少有 1 年 Android 开发经验或 Flutter 实际项目经验，熟练 Java/Kotlin 语言，熟悉 Dart 语言特性与开发规范。",
+      "深入理解 Flutter 框架原理（Widget 树、渲染机制、状态管理等）。",
+      "熟悉 Flutter 与原生的混合开发模式及常见插件使用。",
+      "具备跨平台性能优化经验，能独立完成复杂页面开发。",
+      "能深度使用 AI 编程工具，有真实项目提效落地经验。",
+      "具备一定的抗压、沟通、学习能力。"
+    ],
+    "preferred_qualifications": [],
+    "benefits": [],
+    "tags": ["Android", "Flutter", "跨端开发", "混合开发", "Plugin", "Channel", "性能优化", "AI 编程工具"],
+    "source": {
+      "type": "screenshot",
+      "file": "codex-clipboard-0d0ce679-95f6-417b-8ba8-67fd047d4af3.png",
+      "notes": ["截图未显示公司信息及福利，相关字段留空。", "薪资按截图保留为 15-25K·15薪。"]
+    }
+  },
+  {
+    "id": "job_003",
+    "title": "客户端开发工程师",
+    "title_as_shown": "客户端开发工程师（增长…）",
+    "company": {
+      "name_as_shown": "快手",
+      "funding_stage": "已上市",
+      "employee_range": "10000人以上",
+      "industry": "社交网络与媒体"
+    },
+    "location": "北京",
+    "experience_range_years": [3, 5],
+    "education_requirement": "本科",
+    "salary": {
+      "text_as_shown": "25-50K·16薪",
+      "monthly_range_k": [25, 50],
+      "pay_periods_per_year": 16
+    },
+    "summary": "负责主站增长各业务方向的客户端研发与持续迭代，通过高质量的架构设计、工程实践和性能优化，持续提升产品体验与研发效率。",
+    "responsibilities": [
+      "负责主站用户增长业务各产品方向的客户端开发、迭代及维护，保障项目高质量交付。",
+      "参与客户端性能优化，重点关注启动速度、卡顿、耗时及内存等体验问题，持续追求极致的用户体验。",
+      "参与客户端架构设计与技术方案制定，推动代码质量、工程稳定性和可维护性持续提升。",
+      "关注客户端技术发展，开展技术预研与疑难问题攻关，并推动相关技术在业务中落地。",
+      "与产品、设计、服务端、测试、商务等团队紧密协作，共同推进产品目标达成。",
+      "参与研发工具和工程效能建设，探索 AI、研发 Agent 等技术在研发流程中的应用。"
+    ],
+    "requirements": [
+      "本科及以上学历，具备扎实的语言基础、良好的架构设计能力和编程习惯，有 AI 实践经验并具有一定的技术攻关能力。",
+      "精通 Android、iOS、Harmony 中至少一个技术栈，并具备跨端架构经验。",
+      "熟悉客户端平台的高性能编程与性能调优，对启动耗时、卡顿治理、内存管理等有深入理解和实践经验。",
+      "熟悉客户端主流开源组件及开发框架，具备处理大型项目常见架构、性能和工程问题的能力。",
+      "具备较强的责任心和团队合作意识，拥有良好的沟通、协作及问题推动能力。"
+    ],
+    "preferred_qualifications": [
+      "具备研发范式建设、研发 Agent 或 AI 辅助开发相关经验。",
+      "具备 Android、iOS、HarmonyOS、React Native 等平台或跨端开发经验。",
+      "有大型客户端项目、端智能项目、增长业务或复杂性能优化实践经验。"
+    ],
+    "benefits": ["五险一金", "补充医疗保险", "定期体检", "年终奖", "股票期权"],
+    "tags": ["客户端开发", "Android", "iOS", "HarmonyOS", "跨端架构", "性能优化", "增长业务", "AI", "研发 Agent"],
+    "source": {
+      "type": "screenshot",
+      "file": "codex-clipboard-caac33b2-a5f5-4be6-80d4-7fb49156b441.png",
+      "notes": ["岗位标题在截图中被截断；括号内完整方向未推测。", "截图显示经验 3-5 年，本科，地点北京。"]
+    }
+  }
+]

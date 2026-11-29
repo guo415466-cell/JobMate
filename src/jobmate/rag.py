@@ -1,93 +1,29 @@
-"""个人经历 RAG 检索模块。
-
-主要职责是把 JSON 中的结构化经历整理成文本，使用 BGE 将经历文本嵌入为向量，
-再把向量、经历文本和来源元数据写入 Chroma collection；查询时将岗位要求嵌入，
-从 collection 中检索相似经历作为证据。
-
-注意：嵌入的是整理后的经历文本，不是 JSON 对象本身；ID 和其他结构化字段作为
-记录信息与向量一起保存，便于检索结果回指原始经历。
-"""
+"""经历事件索引与查询。源经历仅在建立索引时读取。"""
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from tempfile import NamedTemporaryFile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
-import chromadb
-from sentence_transformers import SentenceTransformer
+from langsmith import traceable
+from sentence_transformers import CrossEncoder
+
+from jobmate.chunking import split_experience
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EXPERIENCES_PATH = PROJECT_ROOT / "data" / "experiences" / "experiences.json"
 DEFAULT_CHROMA_PATH = PROJECT_ROOT / "data" / "chroma"
-DEFAULT_MODEL_NAME = "BAAI/bge-small-zh-v1.5"
-QUERY_INSTRUCTION = "为这个句子生成表示以用于检索相关文章："
+DEFAULT_MODEL_NAME = "BAAI/bge-reranker-base"
+DEFAULT_TOP_K = 3
 COLLECTION_NAME = "jobmate_experiences"
 
 
-@dataclass
-class ExperienceRecord:
-    """A normalized experience record and its searchable representation."""
-
-    id: str
-    title: str
-    organization: str
-    role: str
-    period: str
-    source: str
-    skills: List[str]
-    document: str
-
-
-def _join_values(value: Any) -> str:
-    if isinstance(value, list):
-        return "；".join(str(item) for item in value if item)
-    return str(value or "")
-
-
-def experience_to_record(experience: Dict[str, Any]) -> ExperienceRecord:
-    """把一条结构化经历整理成待嵌入的文本，同时保留检索所需的元数据。"""
-    record_id = str(experience["id"]).strip()
-    if not record_id:
-        raise ValueError("每条经历都必须包含非空 id")
-
-    skills = [str(item).strip() for item in experience.get("skills", []) if str(item).strip()]
-    parts = [
-        "经历标题：" + str(experience.get("title", "")),
-        "组织：" + str(experience.get("organization", "")),
-        "岗位：" + str(experience.get("role", "")),
-        "时间：" + str(experience.get("period", "")),
-        "项目背景：" + str(experience.get("background", "")),
-        "职责：" + _join_values(experience.get("responsibilities", [])),
-        "具体行动：" + _join_values(experience.get("actions", [])),
-        "结果：" + _join_values(experience.get("results", [])),
-        "技术与能力关键词：" + "、".join(skills),
-    ]
-    document = "\n".join(part for part in parts if part.split("：", 1)[-1].strip())
-    if not document:
-        raise ValueError("经历记录没有可用于检索的文本：" + record_id)
-
-    return ExperienceRecord(
-        id=record_id,
-        title=str(experience.get("title", "")),
-        organization=str(experience.get("organization", "")),
-        role=str(experience.get("role", "")),
-        period=str(experience.get("period", "")),
-        source=str(experience.get("source", "")),
-        skills=skills,
-        document=document,
-    )
-
-
 class ExperienceRetriever:
-    """负责经历文本嵌入、Chroma 入库及岗位要求检索。
-
-    ``index_experiences`` 将结构化经历中的可检索内容编码成向量并保存；
-    ``search`` 将查询文本编码成向量，再返回相似经历及其证据。
-    """
+    """发布事件文本，并对全部候选事件做本地重排。"""
 
     def __init__(
         self,
@@ -97,107 +33,166 @@ class ExperienceRetriever:
     ) -> None:
         self.experiences_path = Path(experiences_path)
         self.chroma_path = Path(chroma_path)
-        self.model_name = model_name or os.getenv("JOBMATE_EMBEDDING_MODEL", DEFAULT_MODEL_NAME)
-        self._model: Optional[SentenceTransformer] = None
-        self._collection: Any = None
+        self.model_name = model_name or os.getenv("JOBMATE_RERANKER_MODEL", DEFAULT_MODEL_NAME)
+        self._model: Optional[CrossEncoder] = None
+        self._active_index = self.chroma_path / "active_event_index"
+        self._event_file = self.chroma_path / "events.json"
 
     @property
-    def model(self) -> SentenceTransformer:
+    def model(self) -> CrossEncoder:
         if self._model is None:
-            self._model = SentenceTransformer(self.model_name)
+            self._model = CrossEncoder(self.model_name)
         return self._model
 
-    @property
-    def collection(self) -> Any:
-        if self._collection is None:
-            self.chroma_path.mkdir(parents=True, exist_ok=True)
+    def _load_records(self) -> dict[str, dict]:
+        try:
+            records = json.loads(self._event_file.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            if not (self.chroma_path / "chroma.sqlite3").is_file():
+                raise RuntimeError("尚无经历事件，请先运行 index") from None
+            import chromadb
+
             client = chromadb.PersistentClient(path=str(self.chroma_path))
-            self._collection = client.get_or_create_collection(
-                name=COLLECTION_NAME,
-                metadata={"hnsw:space": "cosine", "embedding_model": self.model_name},
+            name = (
+                self._active_index.read_text().strip()
+                if self._active_index.exists()
+                else COLLECTION_NAME
             )
-        return self._collection
-
-    def load_experiences(self) -> List[ExperienceRecord]:
-        with self.experiences_path.open("r", encoding="utf-8") as file:
-            raw_experiences = json.load(file)
-        if not isinstance(raw_experiences, list):
-            raise ValueError("经历数据文件顶层必须是 JSON 数组")
-
-        records = [experience_to_record(item) for item in raw_experiences]
-        ids = [record.id for record in records]
-        if len(ids) != len(set(ids)):
-            raise ValueError("经历数据中存在重复 id")
-        return records
+            old = client.get_collection(name, embedding_function=None).get(
+                include=["documents", "metadatas"]
+            )
+            records = [
+                {**(metadata or {}), "id": record_id, "document": document}
+                for record_id, document, metadata in zip(
+                    old["ids"], old["documents"], old["metadatas"], strict=True
+                )
+            ]
+        return {record["id"]: record for record in records}
 
     def index_experiences(self) -> int:
-        """嵌入并批量写入所有本地经历，返回处理的经历条数。
+        """完整重建事件索引，成功后一次性发布。"""
+        with self.experiences_path.open(encoding="utf-8") as file:
+            experiences = json.load(file)
+        if not isinstance(experiences, list):
+            raise ValueError("经历数据文件顶层必须是 JSON 数组")
 
-        每条记录的 document 文本生成一个向量；相同位置的 ID、向量、文本和
-        metadata 属于同一条经历。使用 upsert，因此重复运行会更新已有 ID。
-        """
-        records = self.load_experiences()
-        if not records:
-            return 0
+        project_ids = set()
+        nodes = []
+        project_periods = {}
+        for experience in experiences:
+            if not isinstance(experience, dict):
+                raise ValueError("每条经历必须是 JSON 对象")
+            project_id = experience.get("id")
+            if not isinstance(project_id, str) or not project_id.strip() or "#" in project_id:
+                raise ValueError("经历 id 必须是非空字符串且不能包含 #")
+            project_id = project_id.strip()
+            if project_id in project_ids:
+                raise ValueError(f"经历 id 重复：{project_id}")
+            project_ids.add(project_id)
+            period = experience.get("period")
+            if isinstance(period, str) and period.strip():
+                project_periods[project_id] = period.strip()
+            nodes.extend(split_experience({**experience, "id": project_id}))
 
-        # 在这里执行嵌入：每条经历的 document 文本对应生成一个向量。
-        embeddings = self.model.encode(
-            [record.document for record in records],
-            normalize_embeddings=True,
-            convert_to_numpy=True,
-        )
-        # 将向量、原文和可回溯的经历元数据按相同顺序批量写入 collection。
-        self.collection.upsert(
-            ids=[record.id for record in records],
-            embeddings=embeddings.tolist(),
-            documents=[record.document for record in records],
-            metadatas=[
-                {
-                    "experience_id": record.id,
-                    "title": record.title,
-                    "organization": record.organization,
-                    "role": record.role,
-                    "period": record.period,
-                    "source": record.source,
-                    "skills": json.dumps(record.skills, ensure_ascii=False),
-                }
-                for record in records
-            ],
-        )
-        return len(records)
+        records = []
+        for node in nodes:
+            record = {"id": node.id, "title": node.title, "document": node.document, "kind": "event"}
+            if node.parent_id:
+                record["parent_id"] = node.parent_id
+            period = project_periods.get(node.id.split("#", 1)[0])
+            if period:
+                record["period"] = period
+            records.append(record)
 
-    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        """嵌入岗位要求查询，并返回最相似的经历记录作为检索证据。"""
-        if not query.strip():
+        return self._publish_records({record["id"]: record for record in records})
+
+    def _publish_records(self, records: dict[str, dict]) -> int:
+        rows = [
+            dict(record, ranking_text=self._ranking_text(record, records))
+            for record in records.values()
+        ]
+        self.chroma_path.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=self.chroma_path, delete=False
+        ) as pending:
+            path = Path(pending.name)
+            try:
+                json.dump(rows, pending, ensure_ascii=False, indent=2)
+                pending.write("\n")
+                pending.close()
+                path.replace(self._event_file)
+            finally:
+                path.unlink(missing_ok=True)
+        return len(rows)
+
+    @staticmethod
+    def _parent_context(records: dict[str, dict], parent_id: str | None) -> list[dict]:
+        context = []
+        for _ in range(2):
+            if not parent_id:
+                break
+            if parent_id not in records:
+                raise RuntimeError(f"索引缺少父节点：{parent_id}")
+            parent = records[parent_id]
+            context.append({key: parent[key] for key in ("id", "title", "document")})
+            parent_id = parent.get("parent_id")
+        return context
+
+    def _ranking_text(self, record: dict, records: dict[str, dict]) -> str:
+        context = self._parent_context(records, record.get("parent_id"))
+        if not context:
+            return record["document"]
+        sections = [
+            f"上级背景（{parent['title']}）：{parent['document']}"
+            for parent in reversed(context)
+        ]
+        sections.append(f"当前事件（{record['title']}）：{record['document']}")
+        return "\n\n".join(sections)
+
+    def search(self, query: str, top_k: int = DEFAULT_TOP_K) -> List[Dict[str, Any]]:
+        """返回按相关性排序的经历证据。"""
+        return self.search_many([query], top_k=top_k)[0]
+
+    @traceable(name="Experience reranking", run_type="retriever")
+    def search_many(
+        self, queries: Sequence[str], top_k: int = DEFAULT_TOP_K
+    ) -> List[List[Dict[str, Any]]]:
+        """批量检索，按输入顺序返回每条查询的命中列表。"""
+        texts = [query.strip() for query in queries]
+        if any(not text for text in texts):
             raise ValueError("岗位要求查询不能为空")
         if top_k < 1:
             raise ValueError("top_k 必须大于 0")
-        if self.collection.count() == 0:
-            raise RuntimeError("Chroma 中尚无经历，请先运行 index")
+        if not texts:
+            return []
+        records = self._load_records()
+        candidates = [
+            record for record in records.values()
+            if record.get("kind", "event") == "event"
+        ]
+        if not candidates:
+            raise RuntimeError("尚无经历事件，请先运行 index")
 
-        query_embedding = self.model.encode(
-            [QUERY_INSTRUCTION + query.strip()],
-            normalize_embeddings=True,
-            convert_to_numpy=True,
-        )
-        results = self.collection.query(
-            query_embeddings=query_embedding.tolist(),
-            n_results=top_k,
-            include=["documents", "metadatas", "distances"],
-        )
-
-        hits: List[Dict[str, Any]] = []
-        result_ids = results.get("ids", [[]])[0]
-        documents = results.get("documents", [[]])[0]
-        metadatas = results.get("metadatas", [[]])[0]
-        distances = results.get("distances", [[]])[0]
-        for record_id, document, metadata, distance in zip(
-            result_ids, documents, metadatas, distances
-        ):
-            item = dict(metadata or {})
-            item["id"] = record_id
-            item["document"] = document
-            item["distance"] = float(distance)
-            item["skills"] = json.loads(item.get("skills", "[]"))
-            hits.append(item)
-        return hits
+        ranking_texts = [
+            record.get("ranking_text") or self._ranking_text(record, records)
+            for record in candidates
+        ]
+        pairs = [(query, ranking_text) for query in texts for ranking_text in ranking_texts]
+        scores = iter(self.model.predict(pairs, show_progress_bar=False))
+        groups = []
+        for _ in texts:
+            ranked = sorted(
+                ((float(next(scores)), record) for record in candidates),
+                key=lambda scored: (-scored[0], scored[1]["id"]),
+            )
+            hits = []
+            for score, record in ranked[:top_k]:
+                item = dict(record, score=score)
+                item.pop("experience_id", None)
+                item.pop("ranking_text", None)
+                item["context"] = self._parent_context(records, item.get("parent_id"))
+                if isinstance(item.get("skills"), str):
+                    item["skills"] = json.loads(item["skills"])
+                hits.append(item)
+            groups.append(hits)
+        return groups
